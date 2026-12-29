@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "product-copy-lint"
+version = "0.1.0"
+description = "Check product descriptions for generic AI-sounding copy, leftover chatbot text, vague claims, missing specifics and duplicated descriptions."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Camden Bentley" }]
+requires-python = ">=3.9"
+keywords = ["ecommerce", "shopify", "product-descriptions", "copywriting", "lint", "ai-slop", "csv"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Topic :: Office/Business",
+  "Topic :: Text Processing :: Linguistic",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/camdenbentley/product-copy-lint"
+Issues = "https://github.com/camdenbentley/product-copy-lint/issues"
+
+[project.scripts]
+product-copy-lint = "product_copy_lint.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
