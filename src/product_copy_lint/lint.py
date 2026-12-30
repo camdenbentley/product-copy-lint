@@ -1,8 +1,11 @@
 """Core checks for product copy."""
 from __future__ import annotations
 
+import heapq
 import html
+import math
 import re
+from collections import Counter
 from dataclasses import dataclass, field, asdict
 from html.parser import HTMLParser
 from typing import Iterable
@@ -336,6 +339,63 @@ def jaccard(a: set, b: set) -> float:
     return len(a & b) / len(a | b)
 
 
+def _candidate_pairs(items: list, threshold: float):
+    """Yield every pair that can meet the similarity threshold, in (i, j) order.
+
+    Exact prefix filtering: order shingles from rare to common. Two sets with
+    Jaccard similarity t must share at least ceil(t * size) shingles of each set,
+    so their prefixes of size - ceil(t * size) + 1 must overlap. Identical sets
+    are grouped so their similarity is computed only once.
+    """
+    if not 0 < threshold <= 1:
+        for i in range(len(items)):
+            for j in range(i + 1, len(items)):
+                yield i, j, None
+        return
+
+    groups: dict[frozenset, list[int]] = {}
+    for i, (_, shingles) in enumerate(items):
+        if shingles:
+            groups.setdefault(frozenset(shingles), []).append(i)
+    reps = list(groups.keys())
+    freq: Counter = Counter()
+    for g in reps:
+        freq.update(g)
+    ids = {sh: n for n, sh in enumerate(sorted(freq, key=lambda sh: (freq[sh], sh)))}
+
+    index: dict[int, list[int]] = {}
+    pairs: list[tuple[int, int, float]] = []
+    for gk, g in enumerate(reps):
+        members = groups[g]
+        for x in range(len(members)):
+            for y in range(x + 1, len(members)):
+                pairs.append((members[x], members[y], 1.0))
+        n = len(g)
+        prefix_len = max(1, n - math.ceil(threshold * n - 1e-9) + 1)
+        encoded = (ids[sh] for sh in g)
+        if prefix_len * 3 < n:
+            prefix = heapq.nsmallest(prefix_len, encoded)
+        else:
+            prefix = sorted(encoded)[:prefix_len]
+        candidates: set[int] = set()
+        for token in prefix:
+            candidates.update(index.get(token, ()))
+        for other in candidates:
+            h = reps[other]
+            lo, hi = sorted((n, len(h)))
+            if lo / hi < threshold:
+                continue
+            sim = jaccard(g, h)
+            if sim >= threshold:
+                for x in members:
+                    for y in groups[h]:
+                        pairs.append((x, y, sim) if x < y else (y, x, sim))
+        for token in prefix:
+            index.setdefault(token, []).append(gk)
+    pairs.sort()
+    yield from pairs
+
+
 def find_duplicates(results: list[Result], opts: Options | None = None) -> None:
     """Flag products whose descriptions are near-identical to another product's.
 
@@ -345,24 +405,30 @@ def find_duplicates(results: list[Result], opts: Options | None = None) -> None:
     if "duplicate-copy" in opts.ignore:
         return
     items = [(r, _shingles(r.product.text)) for r in results if len(words(r.product.text)) >= 15]
-    for i in range(len(items)):
+    threshold = opts.similarity_threshold
+    changed: dict[int, Result] = {}
+    for i, j, sim in _candidate_pairs(items, threshold):
         ri, si = items[i]
-        for j in range(i + 1, len(items)):
-            rj, sj = items[j]
-            if ri.product.id == rj.product.id:
-                continue
+        rj, sj = items[j]
+        if ri.product.id == rj.product.id:
+            continue
+        if sim is None:
             sim = jaccard(si, sj)
-            if sim >= opts.similarity_threshold:
-                pct = round(sim * 100)
-                for a, b in ((ri, rj), (rj, ri)):
-                    a.findings.append(Finding(
-                        "duplicate-copy", "warning",
-                        f"Description is {pct}% similar to '{b.product.id}'.",
-                        "",
-                        "write copy that describes what is different about this product",
-                    ))
-                    a.findings.sort(key=lambda f: SEVERITY_ORDER[f.severity])
-                    a.score = max(0, a.score - SEVERITY_WEIGHT["warning"])
+        if sim >= threshold:
+            pct = round(sim * 100)
+            for a, b, k in ((ri, rj, i), (rj, ri, j)):
+                a.findings.append(Finding(
+                    "duplicate-copy", "warning",
+                    f"Description is {pct}% similar to '{b.product.id}'.",
+                    "",
+                    "write copy that describes what is different about this product",
+                ))
+                a.score = max(0, a.score - SEVERITY_WEIGHT["warning"])
+                changed[k] = a
+    # Appending keeps relative order; one stable sort gives the same result as
+    # sorting after every match.
+    for a in changed.values():
+        a.findings.sort(key=lambda f: SEVERITY_ORDER[f.severity])
 
 
 def lint(products: Iterable[ProductCopy], opts: Options | None = None) -> list[Result]:

@@ -272,7 +272,7 @@ product-copy-lint products_export.csv --min-score 70 --fail-on never
 - **Input.** CSV files are read with the header row. The tool finds the description, handle/SKU and title columns by name, and comma, semicolon and tab delimiters are detected automatically. HTML in the description is converted to text. In Shopify exports, the extra rows for more variants or images repeat the handle with an empty body, and those rows are skipped.
 - **Phrase checks.** Phrases are matched case-insensitively on word boundaries, so "cure" does not match "secure". Overlapping matches are reported once.
 - **Specifics.** A description counts as specific if it has a number, a measurement with a unit (cm, oz, ml, gsm, %, hours…), dimensions like `20 x 30`, or a common material (linen, merino, stainless steel…).
-- **Duplicates.** Each description is turned into overlapping 4-word sequences, and pairs are compared with Jaccard similarity. Products at or above `--similarity` are flagged against each other.
+- **Duplicates.** Each description is turned into overlapping 4-word sequences, and pairs are compared with Jaccard similarity. Products at or above `--similarity` are flagged against each other. An inverted index of the rarest sequences skips pairs that cannot match, giving exactly the same results as comparing every pair.
 - **Score.** Starts at 100. Each error costs 25, each warning 8 and each info 3. A single rule costs at most 4 hits per product.
 
 ## Limitations
@@ -280,7 +280,7 @@ product-copy-lint products_export.csv --min-score 70 --fail-on never
 - Phrase lists are English only.
 - Heuristics can misfire. A brand that really is called "Premium" or copy that quotes a claim can be flagged. Use `--allow` or `--ignore` for those cases.
 - The risky-claim rule is a reminder to check substantiation. It is not legal advice.
-- Duplicate detection compares every pair of products, which is fine for a few thousand products but gets slower on very large catalogs.
+- Duplicate detection is slower when most descriptions are very similar or `--similarity` is close to 0. At `--similarity 0`, every pair of products is compared.
 
 ## Development
 
