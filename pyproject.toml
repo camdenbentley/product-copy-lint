@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "product-copy-lint"
-version = "0.1.0"
+version = "0.2.0"
 description = "Check product descriptions for generic AI-sounding copy, leftover chatbot text, vague claims, missing specifics and duplicated descriptions."
 readme = "README.md"
 license = { text = "MIT" }

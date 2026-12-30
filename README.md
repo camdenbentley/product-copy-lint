@@ -178,7 +178,10 @@ bottle.txt  score 49/100
 ```bash
 product-copy-lint products_export.csv --format json -o report.json
 product-copy-lint products_export.csv --format csv  -o report.csv   # one row per finding, opens in a spreadsheet
+product-copy-lint products_export.csv --format html --sort score -o report.html
 ```
+
+The HTML report is a single offline file you can share with a copywriter. It includes every product and its full description, counts findings by rule, and lets readers search and filter by severity and rule. Product content is escaped, and the page loads no external resources. Like JSON and CSV, it includes all products even with `--summary-only`.
 
 JSON output looks like this:
 
@@ -220,7 +223,7 @@ product-copy-lint products_export.csv --min-score 70 --fail-on never
 | Option | Description |
 |---|---|
 | `--body-column NAME` | CSV column that holds the description. By default it looks for `Body (HTML)`, `Description`, `Body`, `Product Description` and `post_content`. |
-| `--format {text,json,csv}` | Output format (default `text`). |
+| `--format {text,json,csv,html}` | Output format (default `text`). |
 | `-o, --output FILE` | Write the report to a file. |
 | `--min-words N` | Flag descriptions shorter than N words (default 50). |
 | `--max-words N` | Flag descriptions longer than N words (default 400). |

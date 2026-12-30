@@ -9,6 +9,7 @@ import os
 import sys
 
 from . import __version__
+from .html_report import render_html
 from .inputs import InputError, load_path
 from .lint import Options, Result, SEVERITY_ORDER, lint
 
@@ -51,7 +52,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("paths", nargs="*", help="CSV export, .txt/.md/.html file, directory, or - for stdin")
     p.add_argument("--body-column", help="CSV column holding the description (auto-detected by default)")
-    p.add_argument("--format", choices=["text", "json", "csv"], default="text", help="output format (default: text)")
+    p.add_argument("--format", choices=["text", "json", "csv", "html"], default="text", help="output format (default: text)")
     p.add_argument("-o", "--output", help="write the report to this file instead of stdout")
     p.add_argument("--min-words", type=int, default=50, help="flag descriptions shorter than this (default: 50)")
     p.add_argument("--max-words", type=int, default=400, help="flag descriptions longer than this (default: 400)")
@@ -197,6 +198,8 @@ def main(argv: list[str] | None = None) -> int:
         out = render_json(results)
     elif args.format == "csv":
         out = render_csv(results)
+    elif args.format == "html":
+        out = render_html(results)
     else:
         color = (not args.no_color and not args.output and sys.stdout.isatty()
                  and not os.environ.get("NO_COLOR"))
